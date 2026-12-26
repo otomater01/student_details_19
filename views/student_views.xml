@@ -63,6 +63,10 @@
                                 <span class="o_stat_text">Transfers</span>
                             </div>
                         </button>
+                        <button name="action_reset_portal_password" type="object" class="oe_stat_button" icon="fa-key"
+                                string="Reset Password" invisible="not portal_user_id"
+                                confirm="Set a new password for this student?"
+                                groups="student_details_19.group_student_manager,student_details_19.group_tl_admission"/>
                         <button name="action_sync_moodle_and_portal" type="object" class="oe_stat_button" icon="fa-graduation-cap" groups="student_details_19.group_student_manager,student_details_19.group_tl_admission">
                             <div class="o_field_widget o_stat_info">
                                 <span class="o_stat_value">

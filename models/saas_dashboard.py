@@ -1,6 +1,7 @@
 from datetime import date
 
-from odoo import api, models
+from odoo import _, api, models
+from odoo.exceptions import AccessError
 
 
 class StudentSaasDashboard(models.Model):
@@ -8,6 +9,10 @@ class StudentSaasDashboard(models.Model):
 
     @api.model
     def get_saas_dashboard(self):
+        user = self.env.user
+        if not (self.env.su or user.has_group('student_details_19.group_student_manager')
+                or user.has_group('base.group_system')):
+            raise AccessError(_("Only a Student Details Manager can view the dashboard."))
         Batch = self.env['student.batch'].sudo()
         Enrollment = self.env['student.enrollment'].sudo()
         Student = self.env['student.details'].sudo()

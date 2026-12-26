@@ -1,22 +1,37 @@
 import logging
 import re
+import secrets
+import string
 
 import requests
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 _logger = logging.getLogger(__name__)
 
 MOODLE_URL_KEY = 'student_details.moodle.base_url'
 MOODLE_TOKEN_KEY = 'student_details.moodle.token'
-PORTAL_PASSWORD_KEY = 'student_details.portal.default_password'
 FALLBACK_EMAIL_DOMAIN_KEY = 'student_details.moodle.fallback_email_domain'
 MOODLE_STUDENT_ROLE_ID_KEY = 'student_details.moodle.student_role_id'
 
-DEFAULT_PORTAL_PASSWORD = 'Lg#yu870'
 DEFAULT_FALLBACK_EMAIL_DOMAIN = 'students.otomater.local'
 DEFAULT_MOODLE_STUDENT_ROLE_ID = 5  # stock Moodle's built-in "Student" role
+ACCOUNT_GROUPS = (
+    'student_details_19.group_student_manager',
+    'student_details_19.group_tl_admission',
+    'base.group_system',
+)
+
+
+def _generate_password(length=12):
+    """Random password with lower, upper, digit and symbol (Moodle policy)."""
+    pools = (string.ascii_lowercase, string.ascii_uppercase, string.digits, '#@$!')
+    chars = [secrets.choice(pool) for pool in pools]
+    chars += [secrets.choice(''.join(pools)) for _i in range(length - len(chars))]
+    secrets.SystemRandom().shuffle(chars)
+    return ''.join(chars)
+
 
 
 class ResConfigSettingsMoodle(models.TransientModel):
@@ -32,11 +47,6 @@ class ResConfigSettingsMoodle(models.TransientModel):
         config_parameter=MOODLE_TOKEN_KEY,
         help="Token for a Moodle web service user with core_user_create_users "
              "and core_user_get_users_by_field permissions enabled.",
-    )
-    portal_default_password = fields.Char(
-        string='Default Portal/Moodle Password',
-        config_parameter=PORTAL_PASSWORD_KEY,
-        default=DEFAULT_PORTAL_PASSWORD,
     )
     moodle_fallback_email_domain = fields.Char(
         string='Fallback Email Domain',
@@ -142,10 +152,11 @@ class StudentMoodlePortalSync(models.Model):
             ))
         return base_url, token
 
-    @api.model
-    def _get_default_password(self):
-        icp = self.env['ir.config_parameter'].sudo()
-        return icp.get_param(PORTAL_PASSWORD_KEY) or DEFAULT_PORTAL_PASSWORD
+    def _check_account_rights(self):
+        if not (self.env.su or any(self.env.user.has_group(g) for g in ACCOUNT_GROUPS)):
+            raise AccessError(_(
+                "Only a Student Details Manager or TL Admission can manage student accounts."))
+        self.check_access('write')
 
     @api.model
     def _get_fallback_email_domain(self):
@@ -187,6 +198,9 @@ class StudentMoodlePortalSync(models.Model):
         existing = Users.with_context(active_test=False).search(
             [('login', '=', login)], limit=1)
         if existing:
+            if not existing.share:
+                raise UserError(_(
+                    "Login %s belongs to an internal user; it was not linked.") % login)
             return existing, False
 
         portal_group = self.env.ref('base.group_portal')
@@ -275,7 +289,8 @@ class StudentMoodlePortalSync(models.Model):
 
     # ── combined action ──────────────────────────────────────────────
     def action_sync_moodle_and_portal(self):
-        password = self._get_default_password()
+        self._check_account_rights()
+        new_passwords = []
         base_url = token = None
         try:
             base_url, token = self._get_moodle_config()
@@ -288,9 +303,13 @@ class StudentMoodlePortalSync(models.Model):
         enrol_ok = enrol_fail = 0
 
         for student in self:
+            password = _generate_password()
+            issued = []
             # Portal user
             try:
                 user, created = student._create_or_get_portal_user(password)
+                if created:
+                    issued.append(_("portal"))
                 student.portal_user_id = user.id
                 student.portal_sync_state = 'synced'
                 student.portal_sync_message = (
@@ -310,6 +329,8 @@ class StudentMoodlePortalSync(models.Model):
                 try:
                     moodle_id, username, created = student._create_or_get_moodle_user(
                         base_url, token, password)
+                    if created:
+                        issued.append("Moodle")
                     student.moodle_user_id = moodle_id
                     student.moodle_username = username
                     student.moodle_sync_state = 'synced'
@@ -343,6 +364,9 @@ class StudentMoodlePortalSync(models.Model):
                 student.moodle_sync_message = _("Moodle URL/Token not configured.")
                 moodle_fail += 1
 
+            if issued:
+                new_passwords.append((student, password, issued))
+
         message = _(
             "Portal: %(p_ok)d created, %(p_skip)d already existed, %(p_fail)d failed.\n"
             "Moodle: %(m_ok)d created, %(m_skip)d already existed, %(m_fail)d failed.\n"
@@ -352,14 +376,58 @@ class StudentMoodlePortalSync(models.Model):
             'm_ok': moodle_ok, 'm_skip': moodle_skipped, 'm_fail': moodle_fail,
             'e_ok': enrol_ok, 'e_fail': enrol_fail,
         }
+        temp_password = False
+        if len(self) == 1 and new_passwords:
+            _student, temp_password, issued = new_passwords[0]
+            message += _("\nTemporary password for %(where)s (shown only once): %(pwd)s",
+                         where=', '.join(issued), pwd=temp_password)
+        elif new_passwords:
+            message += _("\nOpen each student and use Reset Password to get a password to share.")
+
         return {
             'type': 'ir.actions.client',
             'tag': 'display_notification',
+            'temp_password': temp_password,
             'params': {
                 'title': _("Moodle / Portal Sync"),
                 'message': message,
                 'sticky': True,
                 'type': 'warning' if (portal_fail or moodle_fail or enrol_fail) else 'success',
+            },
+        }
+
+
+    def action_reset_portal_password(self):
+        """Give one student a new random password (portal, and Moodle if linked)."""
+        self.ensure_one()
+        self._check_account_rights()
+        user = self.portal_user_id.sudo()
+        if not user or not user.share:
+            raise UserError(_("This student has no portal account."))
+        password = _generate_password()
+        user.write({'password': password})
+        note = _("Portal password changed.")
+        if self.moodle_user_id:
+            try:
+                base_url, token = self._get_moodle_config()
+                self._moodle_call(base_url, token, 'core_user_update_users', {
+                    'users[0][id]': self.moodle_user_id,
+                    'users[0][password]': password,
+                })
+                note += ' ' + _("Moodle password changed.")
+            except Exception as exc:  # noqa: BLE001
+                _logger.warning("Moodle password reset failed for student %s: %s", self.id, exc)
+                note += ' ' + _("Moodle password NOT changed: %s", exc)
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'temp_password': password,
+            'params': {
+                'title': _("Password reset"),
+                'message': _("%(note)s New password (shown only once): %(pwd)s",
+                             note=note, pwd=password),
+                'type': 'warning',
+                'sticky': True,
             },
         }
 

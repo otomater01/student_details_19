@@ -2,13 +2,11 @@
 
 Student admissions, batch, fee, attendance and exam management for **Odoo 19**, with portal access and JSON APIs for a Next.js frontend.
 
-| | |
-|---|---|
-| Version | 19.0.1.7.3 |
-| Odoo | 19.0 |
-| Depends on | `base`, `portal`, `website`, `mail` |
-| License | LGPL-3 |
-| Website | [otomater.com](http://otomater.com) |
+- Version: 19.0.1.8.0
+- Odoo: 19.0
+- Depends on: `base`, `portal`, `website`, `mail`
+- License: LGPL-3
+- Website: [otomater.com](http://otomater.com)
 
 ## Features
 - **Students:** public registration form, registration sequence, student records and portal
@@ -33,13 +31,11 @@ docs/          Guides
 ```
 
 ## Installation
-1. Place the module in your addons path as `student_details_19`.
-2. Stop the Odoo service.
-3. Install (use `-u` instead of `-i` to upgrade):
-   ```bash
-   ./odoo-bin -c <odoo.conf> -d <database> -i student_details_19 --stop-after-init
-   ```
-4. Start the Odoo service.
+Place the module in your addons path as `student_details_19`, stop Odoo, run the command below (use `-u` instead of `-i` to upgrade), then start Odoo.
+
+```bash
+./odoo-bin -c <odoo.conf> -d <database> -i student_details_19 --stop-after-init
+```
 
 ## Documentation
 - [Attendance, WhatsApp, marks and API guide](docs/ATTENDANCE_GUIDE.md)

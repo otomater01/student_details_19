@@ -5,7 +5,7 @@ import requests
 from requests.auth import HTTPBasicAuth
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 _logger = logging.getLogger(__name__)
 
@@ -43,6 +43,12 @@ class ResConfigSettingsRazorpay(models.TransientModel):
     )
 
 
+GATEWAY_FIELDS = (
+    'razorpay_status', 'amount_received', 'razorpay_payment_link_id',
+    'razorpay_short_url', 'razorpay_reference_id', 'razorpay_last_payment_id',
+)
+
+
 class StudentFeePaymentRazorpay(models.Model):
     _inherit = 'student.fee.payment'
 
@@ -70,6 +76,27 @@ class StudentFeePaymentRazorpay(models.Model):
         string='Received via Razorpay ₹', digits=(10, 2),
         default=0.0, copy=False, readonly=True,
     )
+
+    # ── protection of gateway data ──────────────────────────────────────
+    def _can_confirm_payment(self):
+        user = self.env.user
+        return (self.env.su or user.has_group('student_details_19.group_student_manager')
+                or user.has_group('base.group_system'))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self._can_confirm_payment() and any(
+                vals.get(f) for vals in vals_list for f in GATEWAY_FIELDS):
+            raise AccessError(_("Razorpay payment data cannot be entered by hand."))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if not self._can_confirm_payment() and (
+                set(vals) & set(GATEWAY_FIELDS)
+                or ('payment_source' in vals
+                    and any(p.razorpay_payment_link_id for p in self))):
+            raise AccessError(_("Only a manager can change Razorpay payment data."))
+        return super().write(vals)
 
     # ── config / http helpers ───────────────────────────────────────────
     @api.model
@@ -116,6 +143,7 @@ class StudentFeePaymentRazorpay(models.Model):
     # ── create / refresh a payment link ─────────────────────────────────
     def action_generate_razorpay_link(self):
         self.ensure_one()
+        self.check_access('write')
         if self.amount <= 0:
             raise UserError(_("Enter an amount before generating a payment link."))
         if self.razorpay_status in ('created', 'partial'):
@@ -152,7 +180,7 @@ class StudentFeePaymentRazorpay(models.Model):
         }
         result = self._razorpay_request('POST', '/payment_links', json=payload)
 
-        self.write({
+        self.sudo().write({
             'payment_source': 'razorpay',
             'razorpay_payment_link_id': result.get('id'),
             'razorpay_short_url': result.get('short_url'),
@@ -173,17 +201,22 @@ class StudentFeePaymentRazorpay(models.Model):
 
     def action_refresh_razorpay_status(self):
         self.ensure_one()
+        self.check_access('write')
         if not self.razorpay_payment_link_id:
             raise UserError(_("No Razorpay link has been generated for this payment yet."))
         result = self._razorpay_request(
             'GET', f"/payment_links/{self.razorpay_payment_link_id}")
-        self._apply_razorpay_link_data(result)
+        self.sudo()._apply_razorpay_link_data(result)
 
     def _apply_razorpay_link_data(self, data):
         """Apply a Razorpay payment_link entity payload (from API or webhook)."""
         self.ensure_one()
         status = RAZORPAY_STATUS_MAP.get(data.get('status'), self.razorpay_status)
         amount_paid = (data.get('amount_paid') or 0) / 100.0
+        # A late or repeated event must never take money or status backwards.
+        amount_paid = max(amount_paid, self.amount_received)
+        if self.razorpay_status == 'paid':
+            status = 'paid'
         vals = {
             'razorpay_status': status,
             'amount_received': amount_paid,
@@ -199,6 +232,8 @@ class StudentFeePaymentRazorpay(models.Model):
     # ── manual fallback ──────────────────────────────────────────────────
     def action_mark_paid_manually(self):
         self.ensure_one()
+        if not self._can_confirm_payment():
+            raise AccessError(_("Only a Student Details Manager can mark a payment as paid."))
         if self.payment_source != 'razorpay':
             raise UserError(_("This is only for Razorpay-linked payments."))
         vals = {

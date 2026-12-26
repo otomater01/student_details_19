@@ -220,6 +220,7 @@
                                 string="↻ Refresh Status" class="btn-secondary"
                                 invisible="not razorpay_payment_link_id or razorpay_status == 'paid'"/>
                         <button name="action_mark_paid_manually" type="object"
+                                groups="student_details_19.group_student_manager,base.group_system"
                                 string="✓ Mark as Paid (checked manually)" class="btn-secondary"
                                 invisible="not razorpay_status or razorpay_status in ('paid', 'cancelled', 'expired')"/>
                     </group>

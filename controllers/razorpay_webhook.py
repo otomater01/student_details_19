@@ -77,8 +77,8 @@ class RazorpayWebhookController(http.Controller):
             payment._apply_razorpay_link_data(link_entity)
         except Exception:
             _logger.exception("Error processing Razorpay webhook")
-            # Still return 200 — we've logged it; a 5xx would just cause
-            # Razorpay to hammer retries for something a human needs to look at.
-            return request.make_response('OK', status=200)
+            # 500 makes Razorpay retry, so the payment update is not lost.
+            env.cr.rollback()
+            return request.make_response('Processing failed', status=500)
 
         return request.make_response('OK', status=200)

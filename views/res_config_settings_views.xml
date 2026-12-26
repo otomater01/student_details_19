@@ -36,7 +36,6 @@
                                     string="🔌 Test Moodle Connection" class="btn-secondary"/>
                         </group>
                         <group>
-                            <field name="portal_default_password" password="True"/>
                             <field name="moodle_fallback_email_domain"/>
                             <field name="moodle_student_role_id"/>
                         </group>

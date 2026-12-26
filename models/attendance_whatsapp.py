@@ -410,6 +410,7 @@ class AttendanceWhatsappLog(models.Model):
 
     # ------------------------------------------------------------- actions
     def action_retry(self, *args, **kwargs):
+        self.check_access('read')
         logs = self.sudo().filtered(lambda l: l.state in ('failed', 'skipped'))
         for log in logs:
             if not log.number and log.student_id:

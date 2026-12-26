@@ -7,6 +7,9 @@ import re
 from ..models.student_attendance1 import ATT_STATUSES
 
 
+MAX_PHOTO_BYTES = 3 * 1024 * 1024
+
+
 class StudentPortal(http.Controller):
 
     @staticmethod
@@ -34,7 +37,9 @@ class StudentPortal(http.Controller):
             return request.redirect('/my/students/details?error=whatsapp')
         photo_file = request.httprequest.files.get('photo')
         if photo_file:
-            raw_bytes = photo_file.read()
+            raw_bytes = photo_file.read(MAX_PHOTO_BYTES + 1)
+            if len(raw_bytes) > MAX_PHOTO_BYTES:
+                return request.redirect('/my/students/details?error=photo')
             base64_bytes = base64.b64encode(raw_bytes)
             request.session['uploaded_photo'] = base64_bytes
             post['photo_preview'] = base64_bytes.decode()

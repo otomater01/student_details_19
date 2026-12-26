@@ -165,4 +165,79 @@
         <field name="groups" eval="[(4, ref('student_details_19.group_student_manager'))]"/>
     </record>
 
+
+    <!-- Money and transfer records follow student visibility -->
+    <record id="rule_enrollment_manager_all" model="ir.rule">
+        <field name="name">Student Manager: All enrollment</field>
+        <field name="model_id" ref="model_student_enrollment"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_student_manager'))]"/>
+    </record>
+    <record id="rule_enrollment_tl_all" model="ir.rule">
+        <field name="name">TL Admission: All enrollment</field>
+        <field name="model_id" ref="model_student_enrollment"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_tl_admission'))]"/>
+    </record>
+    <record id="rule_enrollment_admission_officer" model="ir.rule">
+        <field name="name">Admission Officer: Own students enrollment</field>
+        <field name="model_id" ref="model_student_enrollment"/>
+        <field name="domain_force">[('student_id.admission_officer_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_admission_officer'))]"/>
+    </record>
+    <record id="rule_enrollment_academic_coordinator" model="ir.rule">
+        <field name="name">Academic Coordinator: enrollment</field>
+        <field name="model_id" ref="model_student_enrollment"/>
+        <field name="domain_force">[('batch_id.coordinator_ids', 'in', user.id)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_academic_coordinator'))]"/>
+    </record>
+    <record id="rule_fee_payment_manager_all" model="ir.rule">
+        <field name="name">Student Manager: All fee payment</field>
+        <field name="model_id" ref="model_student_fee_payment"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_student_manager'))]"/>
+    </record>
+    <record id="rule_fee_payment_tl_all" model="ir.rule">
+        <field name="name">TL Admission: All fee payment</field>
+        <field name="model_id" ref="model_student_fee_payment"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_tl_admission'))]"/>
+    </record>
+    <record id="rule_fee_payment_admission_officer" model="ir.rule">
+        <field name="name">Admission Officer: Own students fee payment</field>
+        <field name="model_id" ref="model_student_fee_payment"/>
+        <field name="domain_force">[('enrollment_id.student_id.admission_officer_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_admission_officer'))]"/>
+    </record>
+    <record id="rule_fee_payment_academic_coordinator" model="ir.rule">
+        <field name="name">Academic Coordinator: fee payment</field>
+        <field name="model_id" ref="model_student_fee_payment"/>
+        <field name="domain_force">[('enrollment_id.batch_id.coordinator_ids', 'in', user.id)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_academic_coordinator'))]"/>
+    </record>
+    <record id="rule_transfer_manager_all" model="ir.rule">
+        <field name="name">Student Manager: All transfer</field>
+        <field name="model_id" ref="model_batch_transfer_history"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_student_manager'))]"/>
+    </record>
+    <record id="rule_transfer_tl_all" model="ir.rule">
+        <field name="name">TL Admission: All transfer</field>
+        <field name="model_id" ref="model_batch_transfer_history"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_tl_admission'))]"/>
+    </record>
+    <record id="rule_transfer_admission_officer" model="ir.rule">
+        <field name="name">Admission Officer: Own students transfer</field>
+        <field name="model_id" ref="model_batch_transfer_history"/>
+        <field name="domain_force">[('student_id.admission_officer_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_admission_officer'))]"/>
+    </record>
+    <record id="rule_transfer_academic_coordinator" model="ir.rule">
+        <field name="name">Academic Coordinator: transfer</field>
+        <field name="model_id" ref="model_batch_transfer_history"/>
+        <field name="domain_force">['|', ('from_batch_id.coordinator_ids', 'in', user.id), ('to_batch_id.coordinator_ids', 'in', user.id)]</field>
+        <field name="groups" eval="[(4, ref('student_details_19.group_academic_coordinator'))]"/>
+    </record>
+
 </odoo>

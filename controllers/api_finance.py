@@ -276,8 +276,9 @@ class SdmFinanceApi(http.Controller):
     def sync_moodle(self, student_id, body=None, **kw):
         s = request.env['student.details'].browse(student_id)
         s.check_access('write')
-        s.action_sync_moodle_and_portal()
-        return {'portal_login': s.portal_user_id.login or '', 'portal_state': s.portal_sync_state or '',
+        result = s.action_sync_moodle_and_portal()
+        return {'temp_password': result.get('temp_password') or '',
+                'portal_login': s.portal_user_id.login or '', 'portal_state': s.portal_sync_state or '',
                 'portal_message': s.portal_sync_message or '', 'moodle_username': s.moodle_username or ''}
 
     @api('/finance/summary')

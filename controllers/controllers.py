@@ -36,7 +36,7 @@ class StudentDetailsBackend(http.Controller):
     )
     def get_st_attendance_excel(self, attendance, **kw):
         output = io.BytesIO()
-        workbook = xlsxwriter.Workbook(output, {'in_memory': True})
+        workbook = xlsxwriter.Workbook(output, {'in_memory': True, 'strings_to_formulas': False})
         sheet = workbook.add_worksheet('Attendance')
         title = workbook.add_format({'bold': True, 'font_size': 14})
         header_fmt = workbook.add_format(
@@ -101,7 +101,7 @@ class StudentDetailsBackend(http.Controller):
         session_labels = dict(request.env['st.attendance']._fields['session'].selection)
 
         output = io.BytesIO()
-        wb = xlsxwriter.Workbook(output, {'in_memory': True})
+        wb = xlsxwriter.Workbook(output, {'in_memory': True, 'strings_to_formulas': False})
         ws = wb.add_worksheet('Register')
         title = wb.add_format({'bold': True, 'font_size': 14})
         head = wb.add_format({'bold': True, 'align': 'center', 'valign': 'vcenter',
@@ -162,7 +162,7 @@ class StudentMarksBackend(http.Controller):
     @http.route('/st_marks/report/excel/<model("otm.exam"):exam>', type='http', auth='user')
     def get_exam_excel(self, exam, **kw):
         output = io.BytesIO()
-        wb = xlsxwriter.Workbook(output, {'in_memory': True})
+        wb = xlsxwriter.Workbook(output, {'in_memory': True, 'strings_to_formulas': False})
         ws = wb.add_worksheet('Marks')
         title = wb.add_format({'bold': True, 'font_size': 14})
         head = wb.add_format({'bold': True, 'align': 'center', 'bg_color': '#1f6f43',

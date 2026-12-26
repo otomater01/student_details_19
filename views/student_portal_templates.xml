@@ -101,6 +101,10 @@
                                 <i class="fa fa-exclamation-triangle me-1"/> Parent's WhatsApp number is mandatory. Please enter a valid number.
                             </div>
 
+                            <div t-if="request.params.get('error') == 'photo'" class="alert alert-danger">
+                                The photo is too large. Maximum size is 3 MB.
+                            </div>
+
                             <!-- 1. Personal -->
                             <div class="sr-card p-4 mb-4">
                                 <div class="sr-title"><span class="sr-num">1</span><span class="fs-5">Personal Details</span></div>

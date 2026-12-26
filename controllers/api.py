@@ -131,6 +131,11 @@ REQUIRED = [
 ]
 
 
+# Fields an anonymous visitor may set on the public registration API
+PUBLIC_WRITE = set(STUDENT_WRITE) - {'active', 'roll_no', 'att_wa_opt_out'} | {
+    'date_of_birth', 'batch_id', 'course_ids'}
+
+
 def _student_vals(body):
     vals = {k: body[k] for k in STUDENT_WRITE if k in body}
     if body.get('date_of_birth') is not None:
@@ -378,9 +383,14 @@ class SdmApi(http.Controller):
         if session not in dict(ATT_SESSIONS):
             session = 'full_day'
         day = fields.Date.to_date(body.get('date')) if body.get('date') else fields.Date.context_today(env['st.attendance'])
+        today = fields.Date.context_today(env['st.attendance'])
+        is_manager = (env.user.has_group('student_details_19.group_student_manager')
+                      or env.user.has_group('base.group_system'))
         Att = env['st.attendance']
         sheet = Att.search([('batch_id', '=', batch.id), ('date', '=', day), ('session', '=', session)], limit=1)
         if not sheet:
+            if not is_manager and (day > today or (today - day).days > 14):
+                raise UserError(_("Attendance can be created only for the last 14 days."))
             sheet = Att.create({'batch_id': batch.id, 'date': day, 'session': session})
         elif sheet.state == 'draft':
             sheet.action_refresh_students()
@@ -542,7 +552,7 @@ class SdmApi(http.Controller):
             raise ValidationError(_("Please select the course name."))
         if not body.get('photo'):
             raise ValidationError(_("Passport size photo is required."))
-        vals = _student_vals(body)
+        vals = _student_vals({k: v for k, v in body.items() if k in PUBLIC_WRITE})
         vals['photo'] = _decode_photo(body['photo'])
         vals.setdefault('joining_status', 'new')
         rec = request.env['student.details'].sudo().create(vals)
